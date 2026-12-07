@@ -3,6 +3,7 @@ using OrderApi.Data;
 using OrderApi.Infrastructure;
 using OrderApi.Repositories;
 using OrderApi.Services;
+using OrderApi.Services.Discounts;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,8 @@ builder.Services.AddDbContext<OrderDbContext>(options =>
     options.UseInMemoryDatabase(builder.Configuration["DatabaseName"] ?? "orders"));
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddSingleton<IDiscountStrategy, Save10CouponDiscount>();
+builder.Services.AddSingleton<IDiscountStrategy, Save20CouponDiscount>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddExceptionHandler<OrderExceptionHandler>();
 builder.Services.AddProblemDetails();

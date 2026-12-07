@@ -2,16 +2,94 @@ using OrderApi.Contracts;
 using OrderApi.Data;
 using OrderApi.Repositories;
 using OrderApi.Services;
+using OrderApi.Services.Discounts;
 using Xunit;
 
 namespace OrderApi.Tests;
 
 public sealed class OrderServiceTests
 {
+
+    //Test: validation rejects orders with zero quantity
+    [Fact]
+    public async Task PlaceOrderAsync_RejectsOrderWithZeroQuantity()
+    {
+        var service = CreateService(new FakeOrderRepository());
+        var request = new CreateOrderRequest
+        {
+            Customer = new CustomerRequest { Name = "Alex" },
+            Items =
+            [
+                new CreateOrderItemRequest
+                {
+                    Sku = "BOOK-001",
+                    Price = 100m,
+                    Quantity = 0
+                }
+            ]
+        };
+
+        var exception = await Assert.ThrowsAsync<OrderValidationException>(() =>
+            service.PlaceOrderAsync(request, CancellationToken.None));
+
+        Assert.Contains("Quantity must be positive", exception.Message);
+    }
+
+    //Test: Validation accepts orders with positive quantity
+    [Fact]
+    public async Task PlaceOrderAsync_AcceptsOrderWithPositiveQuantity()
+    {
+        var service = CreateService(new FakeOrderRepository());
+        var request = new CreateOrderRequest
+        {
+            Customer = new CustomerRequest { Name = "Alex" },
+            Items =
+            [
+                new CreateOrderItemRequest
+                {
+                    Sku = "BOOK-001",
+                    Price = 100m,
+                    Quantity = 1
+                }
+            ]
+        };
+
+        var result = await service.PlaceOrderAsync(request, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(1, result.Response.ItemCount);
+        Assert.Equal(100m, result.Response.Subtotal);
+    }
+
+    //Test: validation rejects orders with negative quantity
+    [Fact]
+    public async Task PlaceOrderAsync_RejectsOrderWithNegativeQuantity()
+    {
+        var service = CreateService(new FakeOrderRepository());
+        var request = new CreateOrderRequest
+        {
+            Customer = new CustomerRequest { Name = "Alex" },
+            Items =
+            [
+                new CreateOrderItemRequest
+                {
+                    Sku = "BOOK-001",
+                    Price = 100m,
+                    Quantity = -1
+                }
+            ]
+        };
+
+        var exception = await Assert.ThrowsAsync<OrderValidationException>(() =>
+            service.PlaceOrderAsync(request, CancellationToken.None));
+
+        Assert.Contains("Quantity must be positive", exception.Message);
+    }
+
     [Fact]
     public async Task PlaceOrderAsync_SumsEveryLineItemWithoutLegacyOffByOneError()
     {
-        var service = new OrderService(new FakeOrderRepository());
+        var service = CreateService(new FakeOrderRepository());
 
         var result = await service.PlaceOrderAsync(
             new CreateOrderRequest
@@ -46,7 +124,7 @@ public sealed class OrderServiceTests
     [Fact]
     public async Task PlaceOrderAsync_AppliesFixedSubtotalDiscountInsteadOfChangingTax()
     {
-        var service = new OrderService(new FakeOrderRepository());
+        var service = CreateService(new FakeOrderRepository());
 
         var result = await service.PlaceOrderAsync(
             CreateRequest(price: 100m, quantity: 1, coupon: "SAVE10"),
@@ -84,7 +162,7 @@ public sealed class OrderServiceTests
             ]
         };
         var repository = new FakeOrderRepository([existingOrder]);
-        var service = new OrderService(repository);
+        var service = CreateService(repository);
 
         var result = await service.PlaceOrderAsync(
             CreateRequest(price: 50m, quantity: 1, coupon: "SAVE10"),
@@ -104,7 +182,7 @@ public sealed class OrderServiceTests
     [Fact]
     public async Task PlaceOrderAsync_RejectsAnOrderWithoutItems()
     {
-        var service = new OrderService(new FakeOrderRepository());
+        var service = CreateService(new FakeOrderRepository());
         var request = new CreateOrderRequest
         {
             Customer = new CustomerRequest { Name = "Alex" },
@@ -115,6 +193,61 @@ public sealed class OrderServiceTests
             service.PlaceOrderAsync(request, CancellationToken.None));
 
         Assert.Contains("At least one order item", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("SAVE20", 20)]
+    [InlineData("save10", 0)]
+    [InlineData("UNKNOWN", 0)]
+    [InlineData(null, 0)]
+    public async Task PlaceOrderAsync_AppliesTheMatchingCouponOrNoDiscount(
+        string? coupon,
+        decimal expectedDiscount)
+    {
+        var service = CreateService(new FakeOrderRepository());
+
+        var result = await service.PlaceOrderAsync(
+            CreateRequest(price: 100m, quantity: 1, coupon: coupon),
+            CancellationToken.None);
+
+        Assert.Equal(expectedDiscount, result.Response.Discount);
+    }
+
+    [Fact]
+    public async Task PlaceOrderAsync_NeverDiscountsMoreThanTheSubtotal()
+    {
+        var service = CreateService(new FakeOrderRepository());
+
+        var result = await service.PlaceOrderAsync(
+            CreateRequest(price: 5m, quantity: 1, coupon: "SAVE20"),
+            CancellationToken.None);
+
+        Assert.Equal(5m, result.Response.Discount);
+        Assert.Equal(20m, result.Response.Total);
+    }
+
+    [Fact]
+    public async Task PlaceOrderAsync_UsesANewDiscountStrategyWithoutChangingTheService()
+    {
+        var service = new OrderService(
+            new FakeOrderRepository(),
+            [new HalfOffCouponDiscount()]);
+
+        var result = await service.PlaceOrderAsync(
+            CreateRequest(price: 100m, quantity: 1, coupon: "HALF"),
+            CancellationToken.None);
+
+        Assert.Equal(50m, result.Response.Discount);
+    }
+
+    private static OrderService CreateService(IOrderRepository repository) =>
+        new(repository, [new Save10CouponDiscount(), new Save20CouponDiscount()]);
+
+    private sealed class HalfOffCouponDiscount : IDiscountStrategy
+    {
+        public string CouponCode => "HALF";
+
+        public decimal CalculateDiscount(decimal subtotal) => subtotal / 2;
     }
 
     private static CreateOrderRequest CreateRequest(
