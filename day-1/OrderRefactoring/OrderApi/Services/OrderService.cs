@@ -1,10 +1,13 @@
 using OrderApi.Contracts;
 using OrderApi.Data;
 using OrderApi.Repositories;
+using OrderApi.Services.Discounts;
 
 namespace OrderApi.Services;
 
-public sealed class OrderService(IOrderRepository orderRepository) : IOrderService
+public sealed class OrderService(
+    IOrderRepository orderRepository,
+    IEnumerable<IDiscountStrategy> discountStrategies) : IOrderService
 {
     private const decimal TaxRate = 0.08m;
     private const int RecentOrderLimit = 20;
@@ -115,13 +118,18 @@ public sealed class OrderService(IOrderRepository orderRepository) : IOrderServi
                 item.Quantity)).ToList());
     }
 
-    private static decimal CalculateDiscount(string? coupon, decimal subtotal) =>
-        coupon switch
+    private decimal CalculateDiscount(string? coupon, decimal subtotal)
+    {
+        if (coupon is null)
         {
-            "SAVE10" => Math.Min(10m, subtotal),
-            "SAVE20" => Math.Min(20m, subtotal),
-            _ => 0m
-        };
+            return 0m;
+        }
+
+        var strategy = discountStrategies.FirstOrDefault(
+            candidate => string.Equals(candidate.CouponCode, coupon, StringComparison.Ordinal));
+
+        return strategy?.CalculateDiscount(subtotal) ?? 0m;
+    }
 
     private static decimal CalculateShipping(decimal subtotal) =>
         subtotal > 500m ? 0m :
