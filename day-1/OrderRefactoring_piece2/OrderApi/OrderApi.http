@@ -1,0 +1,28 @@
+@OrderApi_HostAddress = http://localhost:5035
+
+GET {{OrderApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+POST {{OrderApi_HostAddress}}/api/orders
+Content-Type: application/json
+
+{
+  "customer": {
+    "name": "Alex Smith",
+    "address": {
+      "line1": "123 Main Street",
+      "zip": "12345"
+    }
+  },
+  "items": [
+    {
+      "sku": "BOOK-001",
+      "name": "Example book",
+      "price": 25.00,
+      "quantity": 2
+    }
+  ],
+  "coupon": "SAVE10"
+}
