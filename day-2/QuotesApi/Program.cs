@@ -26,8 +26,12 @@ app.Use(async (ctx, next) =>
 
 app.UseExceptionHandler();
 
+app.UseAuthentication();  // who are you?
+app.UseAuthorization();   // are you allowed?
+
 await app.Services.ApplyDatabaseMigrationsAsync();
 
+app.MapAuthEndpoints();
 app.MapQuoteEndpoints();
 app.MapCollectionEndpoints();
 

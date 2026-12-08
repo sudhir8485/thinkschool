@@ -43,8 +43,7 @@ public static class EndpointExtensions
             });
         });
 
-        // POST: /api/quotes
-        // Validation is now inside Quote.Create — the endpoint just checks the result.
+        // POST: /api/quotes — requires a valid JWT
         group.MapPost("/", async (
             CreateQuoteRequest? request,
             IQuoteRepository repo,
@@ -71,7 +70,7 @@ public static class EndpointExtensions
             var created = await repo.AddAsync(result.Value!, ct);
 
             return Results.Created($"/api/quotes/{created.Id}", created);
-        });
+        }).RequireAuthorization();
 
         // GET: /api/quotes/{id}
         group.MapGet("/{id:int}", async (
@@ -108,7 +107,7 @@ public static class EndpointExtensions
             await repo.UpdateAsync(quote, ct);
 
             return Results.NoContent();
-        });
+        }).RequireAuthorization();
 
         return app;
     }

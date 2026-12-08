@@ -1,4 +1,8 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using BCrypt.Net;
+using Microsoft.IdentityModel.Tokens;
 using QuotesApi.Data;
 using QuotesApi.Repositories;
 using QuotesApi.Services;
@@ -24,6 +28,29 @@ public static class ServiceExtensions
         services.AddScoped<IQuoteRepository, QuoteRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();
 
+        // JwtFactory is singleton — it only reads config and IClock, both singletons.
+        services.Configure<JwtOptions>(configuration.GetSection("Jwt"));
+        services.AddSingleton<JwtFactory>();
+
+        // Wire JWT Bearer authentication.
+        // The API validates incoming tokens against the same key used to mint them.
+        var jwtKey = configuration["Jwt:Key"]!;
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddJwtBearer(o =>
+            {
+                o.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidIssuer = "quotes-api",
+                    ValidAudience = "quotes-client",
+                    IssuerSigningKey = new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(jwtKey)),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    ClockSkew = TimeSpan.Zero
+                };
+            });
+
+        services.AddAuthorization();
+
         return services;
     }
 
@@ -35,5 +62,16 @@ public static class ServiceExtensions
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         await db.Database.MigrateAsync();
+
+        // Seed a development user if none exist.
+        if (!db.Users.Any())
+        {
+            db.Users.Add(new QuotesApi.Models.User
+            {
+                Email = "test@quotes.dev",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Passw0rd!")
+            });
+            await db.SaveChangesAsync();
+        }
     }
 }
