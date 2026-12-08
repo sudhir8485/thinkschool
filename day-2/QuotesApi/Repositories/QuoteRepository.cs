@@ -40,6 +40,12 @@ public class QuoteRepository(
         return quote;
     }
 
+    public async Task UpdateAsync(Quote quote, CancellationToken ct)
+    {
+        db.Quotes.Update(quote);
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<bool> DeleteAsync(int id, CancellationToken ct)
     {
         var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);

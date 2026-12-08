@@ -17,6 +17,10 @@ public interface IQuoteRepository
         Quote quote,
         CancellationToken cancellationToken);
 
+    Task UpdateAsync(
+        Quote quote,
+        CancellationToken cancellationToken);
+
     Task<bool> DeleteAsync(
         int id,
         CancellationToken cancellationToken);
