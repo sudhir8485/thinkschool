@@ -10,6 +10,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<Collection> Collections => Set<Collection>();
 
+    public DbSet<User> Users => Set<User>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Collection>(collection =>
