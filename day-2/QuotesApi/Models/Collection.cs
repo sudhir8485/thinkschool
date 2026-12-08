@@ -41,7 +41,7 @@ public class Collection
         Name = trimmed;
     }
 
-    public void AddItem(int quoteId)
+    public void AddItem(int quoteId, DateTimeOffset addedAt)
     {
         if (_items.Any(i => i.QuoteId == quoteId))
             throw new CollectionRuleViolationException(
@@ -51,7 +51,7 @@ public class Collection
             throw new CollectionRuleViolationException(
                 $"A collection cannot contain more than {MaxItems} quotes.");
 
-        _items.Add(new CollectionItem(quoteId, DateTime.UtcNow));
+        _items.Add(new CollectionItem(quoteId, addedAt.UtcDateTime));
     }
 
     public void RemoveItem(int quoteId)

@@ -1,3 +1,6 @@
 <Solution>
+  <Folder Name="/QuotesApi/">
+    <Project Path="QuotesApi/Tests.Domain/Tests.Domain.csproj" />
+  </Folder>
   <Project Path="QuotesApi/QuotesApi.csproj" />
 </Solution>

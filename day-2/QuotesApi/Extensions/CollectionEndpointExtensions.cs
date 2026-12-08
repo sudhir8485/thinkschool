@@ -1,5 +1,6 @@
 using QuotesApi.Models;
 using QuotesApi.Repositories;
+using QuotesApi.Services;
 
 namespace QuotesApi.Extensions;
 
@@ -53,6 +54,7 @@ public static class CollectionEndpointExtensions
             AddCollectionItemRequest? request,
             ICollectionRepository collectionRepo,
             IQuoteRepository quoteRepo,
+            IClock clock,
             CancellationToken ct) =>
         {
             var errors = ValidateOwnerId(ownerId);
@@ -75,7 +77,7 @@ public static class CollectionEndpointExtensions
                 return Results.NotFound();
 
             // All mutation goes through the aggregate root; it throws if an invariant breaks.
-            collection.AddItem(request.QuoteId);
+            collection.AddItem(request.QuoteId, clock.UtcNow);
             await collectionRepo.UpdateAsync(collection, ct);
 
             return Results.Ok(collection);

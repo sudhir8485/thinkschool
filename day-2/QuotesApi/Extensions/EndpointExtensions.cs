@@ -1,5 +1,6 @@
 using QuotesApi.Models;
 using QuotesApi.Repositories;
+using QuotesApi.Services;
 
 namespace QuotesApi.Extensions;
 
@@ -46,6 +47,7 @@ public static class EndpointExtensions
         group.MapPost("/", async (
             CreateQuoteRequest? request,
             IQuoteRepository repo,
+            IQuoteFactory factory,
             CancellationToken ct) =>
         {
             var errors = new Dictionary<string, string[]>();
@@ -67,12 +69,7 @@ public static class EndpointExtensions
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
-            var quote = new Quote
-            {
-                Author = request!.Author!.Trim(),
-                Text = request.Text!.Trim()
-            };
-
+            var quote = factory.Create(request!.Author!.Trim(), request.Text!.Trim());
             var created = await repo.AddAsync(quote, ct);
 
             return Results.Created(
