@@ -44,36 +44,33 @@ public static class EndpointExtensions
         });
 
         // POST: /api/quotes
+        // Validation is now inside Quote.Create — the endpoint just checks the result.
         group.MapPost("/", async (
             CreateQuoteRequest? request,
             IQuoteRepository repo,
-            IQuoteFactory factory,
+            IClock clock,
             CancellationToken ct) =>
         {
-            var errors = new Dictionary<string, string[]>();
+            if (request is null)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["body"] = ["Request body is required."]
+                });
 
-            if (string.IsNullOrWhiteSpace(request?.Author))
-                errors["author"] = ["Author is required."];
+            var result = Quote.Create(
+                request.Author ?? string.Empty,
+                request.Text ?? string.Empty,
+                clock.UtcNow);
 
-            if (string.IsNullOrWhiteSpace(request?.Text))
-                errors["text"] = ["Quote text is required."];
+            if (!result.IsSuccess)
+                return Results.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["quote"] = [result.Error!]
+                });
 
-            if (!string.IsNullOrWhiteSpace(request?.Author)
-                && request.Author.Length > 100)
-                errors["author"] = ["Author cannot exceed 100 characters."];
+            var created = await repo.AddAsync(result.Value!, ct);
 
-            if (!string.IsNullOrWhiteSpace(request?.Text)
-                && request.Text.Length > 1000)
-                errors["text"] = ["Quote cannot exceed 1000 characters."];
-
-            if (errors.Count > 0)
-                return Results.ValidationProblem(errors);
-
-            var quote = factory.Create(request!.Author!.Trim(), request.Text!.Trim());
-            var created = await repo.AddAsync(quote, ct);
-
-            return Results.Created(
-                $"/api/quotes/{created.Id}", created);
+            return Results.Created($"/api/quotes/{created.Id}", created);
         });
 
         // GET: /api/quotes/{id}
@@ -90,6 +87,7 @@ public static class EndpointExtensions
         });
 
         // DELETE: /api/quotes/{id}
+        // Soft-delete: marks IsDeleted = true, record stays in the database.
         group.MapDelete("/{id:int}", async (
             int id,
             IQuoteRepository repo,
@@ -102,11 +100,14 @@ public static class EndpointExtensions
                     title: "Quote is in use",
                     detail: "Remove the quote from its collections before deleting it.");
 
-            var deleted = await repo.DeleteAsync(id, ct);
+            var quote = await repo.GetByIdAsync(id, ct);
+            if (quote is null)
+                return Results.NotFound();
 
-            return deleted
-                ? Results.NoContent()
-                : Results.NotFound();
+            quote.SoftDelete();
+            await repo.UpdateAsync(quote, ct);
+
+            return Results.NoContent();
         });
 
         return app;

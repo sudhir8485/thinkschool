@@ -24,10 +24,6 @@ public static class ServiceExtensions
         services.AddScoped<IQuoteRepository, QuoteRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();
 
-        // Transient: new instance every time it is resolved.
-        // QuoteFactory is cheap and stateless so transient is appropriate.
-        services.AddTransient<IQuoteFactory, QuoteFactory>();
-
         return services;
     }
 
